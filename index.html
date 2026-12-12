@@ -1476,6 +1476,8 @@ animation: gradient 5s ease infinite;
             #certificateModal .cert-actions .save-pdf-btn { font-size: 14px; padding: 8px 26px; }
             #certificateModal .modal-content { margin-bottom: 64px; }
         }
+        .cert-loading { padding: 70px 10px; text-align: center; color: #475569; font-size: 16px; }
+        .cert-img { display: block; width: 100%; height: auto; border-radius: 6px; }
     </style>
 </head>
 <body>
@@ -1764,36 +1766,19 @@ animation: gradient 5s ease infinite;
             if (document.getElementById("certificateModal").style.display === "block") fitCertificate();
         });
 
-        function showCertificate(name, id, year) {
-            var date = (year || "2025");
-            var rows = document.querySelectorAll("#studentTable tbody tr");
-            for (var i = 0; i < rows.length; i++) {
-                var td = rows[i].querySelectorAll("td");
-                if (td.length > 3 && td[1].textContent.trim() === id) { date = td[3].textContent.trim(); break; }
-            }
-            date = date.replace(/-([a-z])/, function (m, c) { return "-" + c.toUpperCase(); });
-            window.currentCert = { name: name, id: id, date: date };
+        var certToken = 0, certUrl = null;
 
-            document.getElementById("certificateContent").innerHTML =
-                '<div class="cert-fit"><div class="cert-scale">' + certHTML(name, id, date) + '</div></div>';
-            document.getElementById("certificateModal").style.display = "block";
-            document.querySelector(".feedback-btn").style.display = "none"; // Hide feedback button
-            fitCertificate();
-            if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCertificate);
+        function loadCanvasLib(ok, bad) {
+            if (window.html2canvas) { ok(); return; }
+            var sc = document.createElement("script");
+            sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+            sc.onload = ok; sc.onerror = bad;
+            document.head.appendChild(sc);
         }
 
-        function saveCertificateJPG() {
-            var btn = document.getElementById("saveJpgBtn");
-            var info = window.currentCert || { name: "Student", id: "", date: "" };
-            var fileName = ("MDA-Certificate-" + info.name + "-" + info.id).replace(/[^A-Za-z0-9\-]+/g, "-") + ".jpg";
-            var label = '<i class="fas fa-file-image"></i> Save as JPG';
-            btn.disabled = true;
-            btn.textContent = "Preparing image...";
-
-            function finish() { btn.disabled = false; btn.innerHTML = label; }
-            function failed() { finish(); alert("Could not create the image. Please check your internet connection and try again."); }
-
-            function build() {
+        // Draws the certificate once as a JPG image (the same image is shown online and saved)
+        function renderCertBlob(info, done) {
+            loadCanvasLib(function () {
                 var holder = document.createElement("div");
                 holder.style.cssText = "position:fixed;left:-10000px;top:0;width:1148px;";
                 holder.innerHTML = certHTML(info.name, info.id, info.date);
@@ -1804,28 +1789,68 @@ animation: gradient 5s ease infinite;
                 function run() {
                     window.html2canvas(sheet, { scale: 3, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 })
                         .then(function (canvas) {
-                            canvas.toBlob(function (blob) {
-                                cleanup();
-                                if (!blob) { failed(); return; }
-                                var url = URL.createObjectURL(blob);
-                                var a = document.createElement("a");
-                                a.href = url; a.download = fileName;
-                                document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-                                finish();
-                            }, "image/jpeg", 0.95);
-                        }).catch(function () { cleanup(); failed(); });
+                            canvas.toBlob(function (blob) { cleanup(); done(blob); }, "image/jpeg", 0.95);
+                        }).catch(function () { cleanup(); done(null); });
                 }
                 var go = function () { setTimeout(run, 150); };
                 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(go); } else { go(); }
-            }
+            }, function () { done(null); });
+        }
 
-            if (window.html2canvas) { build(); return; }
-            var s = document.createElement("script");
-            s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-            s.onload = build;
-            s.onerror = failed;
-            document.head.appendChild(s);
+        function downloadBlob(blob, fileName) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        }
+
+        function showCertificate(name, id, year) {
+            var date = (year || "2025");
+            var rows = document.querySelectorAll("#studentTable tbody tr");
+            for (var i = 0; i < rows.length; i++) {
+                var td = rows[i].querySelectorAll("td");
+                if (td.length > 3 && td[1].textContent.trim() === id) { date = td[3].textContent.trim(); break; }
+            }
+            date = date.replace(/-([a-z])/, function (m, c) { return "-" + c.toUpperCase(); });
+            var info = { name: name, id: id, date: date };
+            window.currentCert = info;
+            window.currentCertBlob = null;
+            var token = ++certToken;
+            if (certUrl) { URL.revokeObjectURL(certUrl); certUrl = null; }
+
+            var host = document.getElementById("certificateContent");
+            host.innerHTML = '<div class="cert-loading">Preparing certificate...</div>';
+            document.getElementById("certificateModal").style.display = "block";
+            document.querySelector(".feedback-btn").style.display = "none"; // Hide feedback button
+
+            renderCertBlob(info, function (blob) {
+                if (token !== certToken) return;
+                if (blob) {
+                    window.currentCertBlob = blob;
+                    certUrl = URL.createObjectURL(blob);
+                    host.innerHTML = '<img class="cert-img" alt="Certificate" src="' + certUrl + '">';
+                } else {
+                    host.innerHTML = '<div class="cert-fit"><div class="cert-scale">' + certHTML(name, id, date) + '</div></div>';
+                    fitCertificate();
+                }
+            });
+        }
+
+        function saveCertificateJPG() {
+            var btn = document.getElementById("saveJpgBtn");
+            var info = window.currentCert || { name: "Student", id: "", date: "" };
+            var fileName = ("MDA-Certificate-" + info.name + "-" + info.id).replace(/[^A-Za-z0-9\-]+/g, "-") + ".jpg";
+            var label = '<i class="fas fa-file-image"></i> Save as JPG';
+            if (window.currentCertBlob) { downloadBlob(window.currentCertBlob, fileName); return; }
+            btn.disabled = true;
+            btn.textContent = "Preparing image...";
+            renderCertBlob(info, function (blob) {
+                btn.disabled = false; btn.innerHTML = label;
+                if (!blob) { alert("Could not create the image. Please check your internet connection and try again."); return; }
+                window.currentCertBlob = blob;
+                downloadBlob(blob, fileName);
+            });
         }
 
         function closeModal() {
