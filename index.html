@@ -1462,6 +1462,20 @@ animation: gradient 5s ease infinite;
         .mdacert.blue.compact .hd { background: linear-gradient(160deg, #101a47, #04225f 55%, #403b97); }
         .mdacert.blue.compact .qr { width: 112px; height: 112px; }
         .cert-actions .save-pdf-btn { margin: 6px 6px 0; }
+        #certificateModal { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-top: 30px; }
+        #certificateModal .modal-content { margin: 2% auto 96px; }
+        #certificateModal .cert-actions { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(8,12,28,0.92); z-index: 5; text-align: center; }
+        #certificateModal .cert-actions .save-pdf-btn { margin: 0; font-size: 16px; padding: 13px 34px; }
+        @media only screen and (max-width: 700px) {
+            #certificateModal { padding-top: 12px; }
+            #certificateModal .modal-content { width: 94%; padding: 8px; margin: 0 auto 96px; border-radius: 14px; }
+            #certificateModal .close { top: 8px; right: 8px; }
+        }
+        @media only screen and (max-height: 500px) {
+            #certificateModal .cert-actions { padding: 6px 12px; }
+            #certificateModal .cert-actions .save-pdf-btn { font-size: 14px; padding: 8px 26px; }
+            #certificateModal .modal-content { margin-bottom: 64px; }
+        }
     </style>
 </head>
 <body>
