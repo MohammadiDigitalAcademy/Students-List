@@ -1476,6 +1476,34 @@ animation: gradient 5s ease infinite;
             #certificateModal .cert-actions .save-pdf-btn { font-size: 14px; padding: 8px 26px; }
             #certificateModal .modal-content { margin-bottom: 64px; }
         }
+        .cert-loading { padding: 70px 10px; text-align: center; color: #475569; font-size: 16px; }
+        .cert-img { display: block; width: 100%; height: auto; border-radius: 6px; }
+
+        /* ===== Dark glass theme: database table layout + welcome animation ===== */
+        #studentTable { width: 100%; text-align: left; border-radius: 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.38); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+        #studentTable th { text-align: left; padding: 15px 18px; background: transparent; }
+        #studentTable thead { background: linear-gradient(90deg, #6366f1, #22d3ee); }
+        #studentTable td { text-align: left; padding: 16px 18px; }
+        #studentTable tbody tr:nth-child(even) { background: rgba(255,255,255,0.035); }
+        #studentTable tbody tr:hover { background: rgba(255,255,255,0.09); }
+        #studentTable td:nth-child(1) { font-weight: 600; }
+        #studentTable td:nth-child(2) { color: #67e8f9; font-weight: 600; letter-spacing: 0.5px; }
+        #studentTable td:nth-child(3), #studentTable td:nth-child(4) { color: #94a3b8; }
+
+        .welcome-modal { background: linear-gradient(135deg, #0b1020, #1e1b4b 55%, #0c4a6e) !important; overflow: hidden; }
+        .welcome-modal::before, .welcome-modal::after { content: ""; position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(80px); opacity: 0.55; }
+        .welcome-modal::before { background: #6366f1; top: -120px; left: -100px; animation: orbFloat 6s ease-in-out infinite alternate; }
+        .welcome-modal::after { background: #22d3ee; bottom: -140px; right: -100px; animation: orbFloat 7s ease-in-out infinite alternate-reverse; }
+        @keyframes orbFloat { from { transform: translate(0,0) scale(1); } to { transform: translate(70px,50px) scale(1.25); } }
+        .welcome-content { position: relative; z-index: 1; background: rgba(255,255,255,0.07) !important; border: 1px solid rgba(255,255,255,0.18); border-radius: 28px; padding: 46px 60px; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,0.5) !important; animation: welcomePop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.25) both, welcomeGlow 2.4s ease-in-out 0.9s infinite alternate; }
+        .welcome-content h1 { font-size: 40px; background: linear-gradient(90deg, #a5b4fc, #22d3ee, #ffffff, #a5b4fc); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: fadeUp 0.8s 0.35s both, shimmer 3s linear infinite; }
+        .welcome-content p { color: #cbd5e1; animation: fadeUp 0.8s 0.7s both; }
+        .welcome-modal.leaving { animation: welcomeOut 0.5s ease forwards; }
+        @keyframes welcomePop { from { opacity: 0; transform: scale(0.7) translateY(40px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        @keyframes welcomeGlow { from { box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 rgba(34,211,238,0); } to { box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 55px rgba(34,211,238,0.45); } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shimmer { from { background-position: 0% 0; } to { background-position: 250% 0; } }
+        @keyframes welcomeOut { to { opacity: 0; transform: scale(1.06); } }
     </style>
 </head>
 <body>
@@ -1487,7 +1515,7 @@ animation: gradient 5s ease infinite;
         <h1>Mohammadi Digital Academy</h1>
         <h2>Students List</h2>
         
-        <input type="text" id="searchBox" placeholder="Enter your ID or Name..." onkeyup="searchStudent()">
+        <input type="text" id="searchBox" placeholder="Enter your full ID or full Name..." onkeyup="searchStudent()">
         <table id="studentTable">
             <thead>
                 <tr>
@@ -1686,31 +1714,37 @@ animation: gradient 5s ease infinite;
     <script>
         function showWelcomeModal() {
     const modal = document.getElementById("welcomeModal");
+    modal.classList.remove("leaving");
     modal.style.display = "block"; // Show the modal
 
+    setTimeout(() => { modal.classList.add("leaving"); }, 2700); // fade out
     setTimeout(() => {
-        modal.style.display = "none"; // Hide the modal after 2 seconds
-    }, 2000);
+        modal.style.display = "none"; // Hide the modal
+        modal.classList.remove("leaving");
+    }, 3200);
 }
 
 // سایر توابع JavaScript شما ...
 
 // سایر توابع JavaScript شما ...
         function searchStudent() {
-            let input = document.getElementById("searchBox").value.toLowerCase();
+            function norm(t) { return t.toLowerCase().replace(/\s+/g, " ").trim(); }
+            let input = norm(document.getElementById("searchBox").value);
+            let inputId = input.replace(/\s+/g, "");
             let rows = document.querySelectorAll("#studentTable tbody tr");
             let found = false;
-            
+
             rows.forEach(row => {
-                let rowData = row.innerText.toLowerCase();
-                if (rowData.includes(input) && input.trim() !== "") {
-                    row.style.display = "table-row";
-                    found = true;
-                } else {
-                    row.style.display = "none";
-                }
+                let cells = row.querySelectorAll("td");
+                let name = cells[0] ? norm(cells[0].innerText) : "";
+                let id = cells[1] ? norm(cells[1].innerText).replace(/\s+/g, "") : "";
+                let idNoDash = id.replace(/-/g, "");
+                // exact match only: full name or full ID
+                let match = input !== "" && (input === name || inputId === id || inputId === idNoDash);
+                row.style.display = match ? "table-row" : "none";
+                if (match) found = true;
             });
-            
+
             document.getElementById("studentTable").style.display = found ? "table" : "none";
         }
 
@@ -1764,36 +1798,19 @@ animation: gradient 5s ease infinite;
             if (document.getElementById("certificateModal").style.display === "block") fitCertificate();
         });
 
-        function showCertificate(name, id, year) {
-            var date = (year || "2025");
-            var rows = document.querySelectorAll("#studentTable tbody tr");
-            for (var i = 0; i < rows.length; i++) {
-                var td = rows[i].querySelectorAll("td");
-                if (td.length > 3 && td[1].textContent.trim() === id) { date = td[3].textContent.trim(); break; }
-            }
-            date = date.replace(/-([a-z])/, function (m, c) { return "-" + c.toUpperCase(); });
-            window.currentCert = { name: name, id: id, date: date };
+        var certToken = 0, certUrl = null;
 
-            document.getElementById("certificateContent").innerHTML =
-                '<div class="cert-fit"><div class="cert-scale">' + certHTML(name, id, date) + '</div></div>';
-            document.getElementById("certificateModal").style.display = "block";
-            document.querySelector(".feedback-btn").style.display = "none"; // Hide feedback button
-            fitCertificate();
-            if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCertificate);
+        function loadCanvasLib(ok, bad) {
+            if (window.html2canvas) { ok(); return; }
+            var sc = document.createElement("script");
+            sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+            sc.onload = ok; sc.onerror = bad;
+            document.head.appendChild(sc);
         }
 
-        function saveCertificateJPG() {
-            var btn = document.getElementById("saveJpgBtn");
-            var info = window.currentCert || { name: "Student", id: "", date: "" };
-            var fileName = ("MDA-Certificate-" + info.name + "-" + info.id).replace(/[^A-Za-z0-9\-]+/g, "-") + ".jpg";
-            var label = '<i class="fas fa-file-image"></i> Save as JPG';
-            btn.disabled = true;
-            btn.textContent = "Preparing image...";
-
-            function finish() { btn.disabled = false; btn.innerHTML = label; }
-            function failed() { finish(); alert("Could not create the image. Please check your internet connection and try again."); }
-
-            function build() {
+        // Draws the certificate once as a JPG image (the same image is shown online and saved)
+        function renderCertBlob(info, done) {
+            loadCanvasLib(function () {
                 var holder = document.createElement("div");
                 holder.style.cssText = "position:fixed;left:-10000px;top:0;width:1148px;";
                 holder.innerHTML = certHTML(info.name, info.id, info.date);
@@ -1804,28 +1821,68 @@ animation: gradient 5s ease infinite;
                 function run() {
                     window.html2canvas(sheet, { scale: 3, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 })
                         .then(function (canvas) {
-                            canvas.toBlob(function (blob) {
-                                cleanup();
-                                if (!blob) { failed(); return; }
-                                var url = URL.createObjectURL(blob);
-                                var a = document.createElement("a");
-                                a.href = url; a.download = fileName;
-                                document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                                setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-                                finish();
-                            }, "image/jpeg", 0.95);
-                        }).catch(function () { cleanup(); failed(); });
+                            canvas.toBlob(function (blob) { cleanup(); done(blob); }, "image/jpeg", 0.95);
+                        }).catch(function () { cleanup(); done(null); });
                 }
                 var go = function () { setTimeout(run, 150); };
                 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(go); } else { go(); }
-            }
+            }, function () { done(null); });
+        }
 
-            if (window.html2canvas) { build(); return; }
-            var s = document.createElement("script");
-            s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-            s.onload = build;
-            s.onerror = failed;
-            document.head.appendChild(s);
+        function downloadBlob(blob, fileName) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        }
+
+        function showCertificate(name, id, year) {
+            var date = (year || "2025");
+            var rows = document.querySelectorAll("#studentTable tbody tr");
+            for (var i = 0; i < rows.length; i++) {
+                var td = rows[i].querySelectorAll("td");
+                if (td.length > 3 && td[1].textContent.trim() === id) { date = td[3].textContent.trim(); break; }
+            }
+            date = date.replace(/-([a-z])/, function (m, c) { return "-" + c.toUpperCase(); });
+            var info = { name: name, id: id, date: date };
+            window.currentCert = info;
+            window.currentCertBlob = null;
+            var token = ++certToken;
+            if (certUrl) { URL.revokeObjectURL(certUrl); certUrl = null; }
+
+            var host = document.getElementById("certificateContent");
+            host.innerHTML = '<div class="cert-loading">Preparing certificate...</div>';
+            document.getElementById("certificateModal").style.display = "block";
+            document.querySelector(".feedback-btn").style.display = "none"; // Hide feedback button
+
+            renderCertBlob(info, function (blob) {
+                if (token !== certToken) return;
+                if (blob) {
+                    window.currentCertBlob = blob;
+                    certUrl = URL.createObjectURL(blob);
+                    host.innerHTML = '<img class="cert-img" alt="Certificate" src="' + certUrl + '">';
+                } else {
+                    host.innerHTML = '<div class="cert-fit"><div class="cert-scale">' + certHTML(name, id, date) + '</div></div>';
+                    fitCertificate();
+                }
+            });
+        }
+
+        function saveCertificateJPG() {
+            var btn = document.getElementById("saveJpgBtn");
+            var info = window.currentCert || { name: "Student", id: "", date: "" };
+            var fileName = ("MDA-Certificate-" + info.name + "-" + info.id).replace(/[^A-Za-z0-9\-]+/g, "-") + ".jpg";
+            var label = '<i class="fas fa-file-image"></i> Save as JPG';
+            if (window.currentCertBlob) { downloadBlob(window.currentCertBlob, fileName); return; }
+            btn.disabled = true;
+            btn.textContent = "Preparing image...";
+            renderCertBlob(info, function (blob) {
+                btn.disabled = false; btn.innerHTML = label;
+                if (!blob) { alert("Could not create the image. Please check your internet connection and try again."); return; }
+                window.currentCertBlob = blob;
+                downloadBlob(blob, fileName);
+            });
         }
 
         function closeModal() {
@@ -2357,7 +2414,18 @@ function showTestYourself() {
 // انتخاب سوالات تصادفی
 function getRandomQuestions(questionPool, count) {
     const shuffled = [...questionPool].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, count);
+    // Shuffle the answer positions of every question so the right answer is not always (A)
+    return shuffled.slice(0, count).map(function (q) {
+        const order = q.options.map(function (_, i) { return i; });
+        for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = order[i]; order[i] = order[j]; order[j] = t;
+        }
+        const copy = Object.assign({}, q);
+        copy.options = order.map(function (i) { return q.options[i]; });
+        copy.correct = order.indexOf(q.correct);
+        return copy;
+    });
 }
 
 // نمایش سوال
